@@ -4,6 +4,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/tests/build/QDL Capture Probe.app"
 IDENTITY="${CODESIGN_IDENTITY:--}"
+if [ "$IDENTITY" = "auto" ]; then
+    IDENTITY="$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ {print $2; exit}')"
+fi
 rm -rf "$OUT"; mkdir -p "$OUT/Contents/MacOS"
 swiftc -O -target arm64-apple-macos13.0 "$ROOT/tests/CaptureProbe/main.swift" -o "$OUT/Contents/MacOS/QDLCaptureProbe"
 cat > "$OUT/Contents/Info.plist" <<PLIST
