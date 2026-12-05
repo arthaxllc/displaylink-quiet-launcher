@@ -12,6 +12,24 @@ import Foundation
 private let LOCAL_PEERTOKEN_OPT: Int32 = 0x006
 private let SOL_LOCAL_LEVEL: Int32 = 0
 
+/// CGPreflightScreenCaptureAccess() was seen returning true while the macOS permission prompt was
+/// still pending. As a second signal, check that window titles of other processes are readable,
+/// which macOS only allows with Screen Recording permission.
+func screenRecordingReallyGranted() -> Bool {
+    guard CGPreflightScreenCaptureAccess() else { return false }
+    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else {
+        return false
+    }
+    let me = getpid()
+    let others = list.filter {
+        ($0[kCGWindowOwnerPID as String] as? Int32) != me
+            && ($0[kCGWindowLayer as String] as? Int) == 0
+            && ($0[kCGWindowOwnerName as String] as? String) != "Window Server"
+    }
+    if others.isEmpty { return true }  // nothing to test against; trust preflight
+    return others.contains { !(($0[kCGWindowName as String] as? String) ?? "").isEmpty }
+}
+
 func selfExecutablePath() -> String {
     var size: UInt32 = 0
     _NSGetExecutablePath(nil, &size)
@@ -127,7 +145,7 @@ func usage() {
     Normally started by the \(QDL.agentLabel) LaunchAgent, which \(QDL.appName).app installs.
       (no args)     Run as the supervisor (LaunchAgent mode)
       --check       Print DisplayLink signature and Screen Recording permission status
-      --preflight   Exit 0 if Screen Recording permission is granted, else 2
+      --preflight   Exit 0 if Screen Recording permission is granted, 3 if unsure, else 2
       --version     Print version
     """)
 }
@@ -139,7 +157,9 @@ case "--help", "-h":
 case "--version", "-v":
     print("\(QDL.helperExecutableName) \(QDL.version)"); exit(0)
 case "--preflight":
-    exit(CGPreflightScreenCaptureAccess() ? 0 : 2)
+    // 0 = granted, 3 = preflight says granted but other windows' titles are unreadable, 2 = not granted
+    if !CGPreflightScreenCaptureAccess() { exit(2) }
+    exit(screenRecordingReallyGranted() ? 0 : 3)
 case "--check":
     var rc: Int32 = 0
     do { try CodeSigning.verifyDisplayLink(); print("DisplayLink Manager signature: OK") }

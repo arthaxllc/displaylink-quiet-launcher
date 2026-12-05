@@ -142,6 +142,11 @@ struct SettingsView: View {
                 }
                 StatusRow(title: "DisplayLink Manager", value: displayLinkLine(s.displayLink),
                           good: s.displayLink.state == .runningQuietly)
+                if s.displayLink.state == .runningQuietly && s.displayLinkMayNeedRestart == true {
+                    Label("Screen Recording was just turned on. If your DisplayLink display stays dark, click Restart DisplayLink Quietly.",
+                          systemImage: "info.circle")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 if s.displayLink.state == .runningOutside {
                     Text("It will show the purple Screen Sharing indicator. Use Restart DisplayLink Quietly to relaunch it through the helper.")
                         .font(.callout).foregroundStyle(.secondary)

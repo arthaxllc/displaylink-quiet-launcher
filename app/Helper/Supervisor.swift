@@ -24,6 +24,8 @@ final class Supervisor {
     private var dlCrashTimes: [Date] = []
     private var appPIDs: [pid_t: String] = [:]   // pid -> entry id
     private var lastRefusal: String?
+    private var grantedLate = false
+    private var unsurePolls = 0
 
     private var dlVerifyCache: (Date, String?)?
     private var validationCache: [String: (Date, Result<Void, Error>)] = [:]
@@ -38,7 +40,8 @@ final class Supervisor {
     func start() {
         queue.async { [self] in
             installSignalHandlers()
-            screenRecordingGranted = CGPreflightScreenCaptureAccess()
+            // At startup the permission usually exists already; trust preflight here.
+            screenRecordingGranted = childPreflight() != 2
             if screenRecordingGranted {
                 log("Screen Recording permission granted")
                 startDisplayLink(replaceOutside: true)
@@ -78,9 +81,14 @@ final class Supervisor {
         t.schedule(deadline: .now() + 3, repeating: 3)
         t.setEventHandler { [weak self] in
             guard let self else { return }
-            if self.childPreflight() {
+            let result = self.childPreflight()
+            self.unsurePolls = result == 3 ? self.unsurePolls + 1 : 0
+            // Preflight alone was seen saying "granted" while the prompt was still open, so wait for
+            // the stronger signal, or for preflight to agree for a minute.
+            if result == 0 || self.unsurePolls >= 20 {
                 log("Screen Recording permission is now granted")
                 self.screenRecordingGranted = true
+                self.grantedLate = true
                 self.permissionTimer?.cancel()
                 self.permissionTimer = nil
                 self.startDisplayLink(replaceOutside: true)
@@ -90,14 +98,14 @@ final class Supervisor {
         permissionTimer = t
     }
 
-    private func childPreflight() -> Bool {
+    private func childPreflight() -> Int32 {
         var pid: pid_t = 0
         let argv: [UnsafeMutablePointer<CChar>?] = [strdup(selfPath), strdup("--preflight"), nil]
         defer { argv.forEach { free($0) } }
-        guard posix_spawn(&pid, selfPath, nil, nil, argv, environ) == 0 else { return false }
+        guard posix_spawn(&pid, selfPath, nil, nil, argv, environ) == 0 else { return 2 }
         var status: Int32 = 0
         while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
-        return (status & 0x7f) == 0 && ((status >> 8) & 0xff) == 0
+        return (status & 0x7f) == 0 ? (status >> 8) & 0xff : 2
     }
 
     // MARK: DisplayLink
@@ -172,6 +180,7 @@ final class Supervisor {
     }
 
     private func restartDisplayLink() {
+        grantedLate = false
         dlVerifyCache = nil
         dlWanted = true
         dlCrashTimes = []
@@ -259,7 +268,8 @@ final class Supervisor {
         return HelperStatus(helperVersion: QDL.version, helperPath: selfPath, helperPID: getpid(),
                             screenRecordingGranted: screenRecordingGranted,
                             displayLink: displayLinkStatus(), listState: listState, listTrusted: trusted,
-                            entries: entries, lastRefusal: lastRefusal)
+                            entries: entries, lastRefusal: lastRefusal,
+                            displayLinkMayNeedRestart: grantedLate && dlPID != nil)
     }
 
     private func trustedEntries() throws -> [ApprovedEntry] {

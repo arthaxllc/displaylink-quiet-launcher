@@ -18,7 +18,9 @@ pill as usual.
 4. When macOS asks, allow **Screen Recording** for `quiet-display-helper`
    (**System Settings › Privacy & Security › Screen & System Audio Recording**). If the prompt
    doesn't appear, use **Open Screen Recording Settings** in the app and turn it on.
-5. Done. DisplayLink Manager starts within a few seconds and from now on at every login.
+5. Done. DisplayLink Manager starts within a few seconds and from now on at every login. If the
+   DisplayLink display stays dark right after you first allow Screen Recording, click
+   **Restart DisplayLink Quietly** once.
 
 Requirements: macOS 13 or later (Apple silicon or Intel) and
 [DisplayLink Manager](https://www.synaptics.com/products/displaylink-graphics/downloads/macos)

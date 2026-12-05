@@ -120,6 +120,8 @@ struct HelperStatus: Codable {
     var listTrusted: Bool
     var entries: [EntryStatus]
     var lastRefusal: String?
+    /// Permission was granted after DisplayLink started; its display may stay dark until restarted.
+    var displayLinkMayNeedRestart: Bool?
 }
 
 struct HelperResponse: Codable {
