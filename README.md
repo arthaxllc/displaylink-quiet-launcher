@@ -15,12 +15,19 @@ pill as usual.
 2. Open it and drag **Quiet Display Launcher** to **Applications**.
 3. Open **Quiet Display Launcher** from Applications. On first run it sets up its background helper
    by itself (no Terminal needed). macOS will say that a background item was added.
-4. When macOS asks, allow **Screen Recording** for `quiet-display-helper`
-   (**System Settings › Privacy & Security › Screen & System Audio Recording**). If the prompt
-   doesn't appear, use **Open Screen Recording Settings** in the app and turn it on.
-5. Done. DisplayLink Manager starts within a few seconds and from now on at every login. If the
-   DisplayLink display stays dark right after you first allow Screen Recording, click
-   **Restart DisplayLink Quietly** once.
+4. Allow **Screen Recording** for `quiet-display-helper`: when macOS asks, click **Open System
+   Settings** (or use **Check…** / **Open Screen Recording Settings** in the app) and turn
+   `quiet-display-helper` on under **Privacy & Security › Screen & System Audio Recording**.
+   macOS asks for an administrator password for this change.
+5. Click **Restart DisplayLink Quietly** in the app. Your DisplayLink display comes up, with no
+   purple Screen Sharing pill.
+6. DisplayLink Manager 17 shows its own setup wizard. Its step 2 (Screen Recording) completes
+   through the helper. For step 3, turn on **DisplayLink Manager** under **System Settings ›
+   General › Login Items & Extensions › App Background Activity** (administrator password again).
+   Until then, clicking DisplayLink's menu bar icon reopens the wizard instead of its menu.
+   Quiet Display Launcher already stops DisplayLink from starting itself at login, so this does
+   not bring the pill back.
+7. Done. From now on DisplayLink Manager starts quietly at every login.
 
 Requirements: macOS 13 or later (Apple silicon or Intel) and
 [DisplayLink Manager](https://www.synaptics.com/products/displaylink-graphics/downloads/macos)
@@ -66,7 +73,7 @@ DisplayLink Manager keeps its own menu bar icon, menu and settings window.
 
 ### Approved apps
 
-Click **Add App…**, choose an app, and check the sheet: name, path, bundle ID, developer Team ID,
+Click **Add App…** and choose an app (or drag the app onto the window or the Dock icon), and check the sheet: name, path, bundle ID, developer Team ID,
 signing certificate and code signing requirement. Click **Approve…**; macOS then asks for Touch ID
 or your password (this prompt comes from the helper itself). Approved apps get a **Launch** button.
 

@@ -1,7 +1,18 @@
 import AppKit
 import SwiftUI
 
+extension Notification.Name {
+    static let reviewAppRequest = Notification.Name("QDLReviewApp")
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Apps dropped on the Dock icon or opened with the app go to the same approval sheet as Add App….
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.pathExtension == "app" {
+            NotificationCenter.default.post(name: .reviewAppRequest, object: url)
+        }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         !UserDefaults.standard.bool(forKey: "showMenuBarItem")
     }
@@ -104,6 +115,18 @@ struct SettingsView: View {
         .frame(minHeight: 620)
         .overlay(alignment: .bottom) { banner }
         .sheet(item: $model.pendingApproval) { d in ApprovalSheet(details: d) }
+        .onReceive(NotificationCenter.default.publisher(for: .reviewAppRequest)) { note in
+            if let url = note.object as? URL { model.review(url) }
+        }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            guard let p = providers.first else { return false }
+            _ = p.loadObject(ofClass: URL.self) { url, _ in
+                if let url, url.pathExtension == "app" {
+                    DispatchQueue.main.async { model.review(url) }
+                }
+            }
+            return true
+        }
         .confirmationDialog("Uninstall \(QDL.appName)?", isPresented: $confirmUninstall) {
             Button("Uninstall and Move App to Trash", role: .destructive) { model.uninstall(moveToTrash: true) }
             Button("Uninstall, Keep App", role: .destructive) { model.uninstall(moveToTrash: false) }
@@ -155,7 +178,14 @@ struct SettingsView: View {
                     Text(p).font(.callout).foregroundStyle(.orange)
                 }
                 Button("Restart DisplayLink Quietly") { model.restartDisplayLink() }
-                    .disabled(!s.screenRecordingGranted || s.displayLink.state == .notInstalled)
+                    .disabled(s.displayLink.state == .notInstalled)
+                if s.screenRecordingGranted {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Display stays dark? macOS can report the permission as granted before it is. Check that “\(QDL.helperExecutableName)” is on, then restart DisplayLink.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Check…") { model.openScreenRecordingSettings() }.controlSize(.small)
+                    }
+                }
             } else {
                 StatusRow(title: "Helper", value: model.helperError ?? "Starting…", good: false)
                 Button("Start Helper") { model.restartHelper() }

@@ -77,7 +77,7 @@ enum Installer {
             let needsCopy = sha256(bundledHelperURL) != sha256(QDL.installedHelperURL)
             let firstInstall = !isInstalled
             if needsCopy {
-                if agentLoaded { run("/bin/launchctl", ["bootout", "gui/\(uid)/\(QDL.agentLabel)"]) }
+                if agentLoaded { bootoutAndWait() }
                 let tmp = QDL.supportDirectory.appendingPathComponent(".helper.new")
                 try? fm.removeItem(at: tmp)
                 try fm.copyItem(at: bundledHelperURL, to: tmp)
@@ -100,13 +100,26 @@ enum Installer {
 
             if !agentLoaded {
                 let plist = wantLogin ? QDL.launchAgentURL : QDL.sessionAgentURL
-                let (rc, out) = run("/bin/launchctl", ["bootstrap", "gui/\(uid)", plist.path])
+                var (rc, out) = run("/bin/launchctl", ["bootstrap", "gui/\(uid)", plist.path])
+                var attempts = 0
+                while rc != 0 && !agentLoaded && attempts < 10 {
+                    attempts += 1
+                    usleep(500_000)   // launchd may still be tearing down the previous instance
+                    (rc, out) = run("/bin/launchctl", ["bootstrap", "gui/\(uid)", plist.path])
+                }
                 if rc != 0 && !agentLoaded { return "launchctl bootstrap failed: \(out)" }
             }
             return nil
         } catch {
             return "Setup failed: \(error.localizedDescription)"
         }
+    }
+
+    /// `launchctl bootout` returns before launchd has fully removed the job; wait for it.
+    static func bootoutAndWait() {
+        run("/bin/launchctl", ["bootout", "gui/\(uid)/\(QDL.agentLabel)"])
+        var tries = 0
+        while agentLoaded && tries < 40 { usleep(250_000); tries += 1 }
     }
 
     static func writeAgentPlist(launchAtLogin: Bool) throws {

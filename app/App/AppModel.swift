@@ -98,6 +98,13 @@ final class AppModel: ObservableObject {
         panel.prompt = "Review"
         panel.message = "Choose an app to launch through \(QDL.appName)"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        review(url)
+    }
+
+    /// Asks the helper to inspect an app and shows the approval sheet. Nothing is added until the
+    /// user clicks Approve… and passes the helper's own authentication prompt.
+    func review(_ url: URL) {
+        guard status?.listTrusted == true else { message = "Reset the approved app list first."; return }
         busy = "Checking signature…"
         message = nil
         Task.detached {
