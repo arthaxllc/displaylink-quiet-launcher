@@ -1,25 +1,34 @@
 # displaylink-quiet-launcher
 
-A minimal, zero-dependency macOS launcher and LaunchAgent installer that eliminates the persistent giant purple screen-sharing menu bar pill (`is sharing your screen` / `Stop Sharing`) caused by DisplayLink Manager on macOS — without disabling SIP/AMFI, without modifying `DisplayLink Manager.app`, without hiding screen capture indicators for any other app, and without flashing Terminal.app or relying on `screen`.
+A minimal, zero-dependency macOS launcher and LaunchAgent installer that eliminates both persistent purple menu bar pills caused by DisplayLink Manager on macOS — the **Screen Sharing** pill (`is sharing your screen` / `Stop Sharing`) and the **Screen Mirroring** pill (two overlapping rectangles) — without disabling SIP/AMFI, without modifying `DisplayLink Manager.app`, without hiding screen capture indicators for any other app, and without flashing Terminal.app or relying on `screen`.
 
 ## How It Works
 
-Because Apple Silicon has no public DriverKit framebuffer/display API, DisplayLink Manager (`DisplayLinkUserAgent`) must capture its virtual display via ScreenCaptureKit / display stream APIs. macOS `replayd` attributes that capture to the session-leading parent process.
+Because Apple Silicon has no public DriverKit framebuffer/display API, DisplayLink Manager (`DisplayLinkUserAgent`) creates a `CGVirtualDisplay` and captures it via ScreenCaptureKit / display stream APIs. On macOS, that triggers **two** purple menu bar pills:
 
-When `displaylink-quiet-launcher` — a standalone CLI Mach-O binary (not an `.app` bundle, so not registered in LaunchServices) — runs as a session leader under `launchd` (or via `--daemonize`) and supervises `DisplayLinkUserAgent` as its child:
-
-1. `replayd` attributes the ScreenCaptureKit stream to `displaylink-quiet-launcher`.
-2. `ControlCenter` (`com.apple.controlcenter:audiovideo`) looks up `displaylink-quiet-launcher` in LaunchServices, receives `OSStatus error -10814` (`kLSApplicationNotFoundErr`), and **does not render the giant purple screen-sharing menu bar pill**.
-3. `DisplayLinkUserAgent` continues capturing frames normally and keeps its own menu bar icon.
-4. **All other apps** (Zoom, OBS, Chrome, Slack, FaceTime, etc.) remain completely unaffected and continue showing the normal purple screen-sharing pill.
+1. **Screen Sharing pill (screen + person icon):** macOS `replayd` attributes the ScreenCaptureKit stream to the session-leading parent process. When `displaylink-quiet-launcher` — a standalone CLI Mach-O binary (not an `.app` bundle, so not registered in LaunchServices) — runs as a session leader under `launchd` (or via `--daemonize`) and supervises `DisplayLinkUserAgent` as its child:
+   - `replayd` attributes the ScreenCaptureKit stream to `displaylink-quiet-launcher`.
+   - `ControlCenter` (`com.apple.controlcenter:audiovideo`) looks up `displaylink-quiet-launcher` in LaunchServices, receives `OSStatus error -10814` (`kLSApplicationNotFoundErr`), and **does not render the purple Screen Sharing menu bar pill**.
+   - `DisplayLinkUserAgent` continues capturing frames normally and keeps its own menu bar icon.
+   - **All other apps** (Zoom, OBS, Chrome, Slack, FaceTime, etc.) remain completely unaffected and immediately show the normal purple Screen Sharing pill when they capture.
+2. **Screen Mirroring pill (two overlapping rectangles):** Control Center displays this pill whenever DisplayLink's `CGVirtualDisplay` is active. `install.sh` hides it natively via Apple's Control Center preference (`ScreenMirroring = 8`, `"NSStatusItem Visible ScreenMirroring" = false`, equivalent to **System Settings > Control Center > Screen Mirroring -> Don't Show in Menu Bar**). Pass `--keep-screen-mirroring` to `install.sh` if you prefer to keep that menu bar icon.
 
 ## What Is Hidden vs. What Stays
 
 | macOS Indicator | Status | Why |
 | --- | --- | --- |
-| Giant purple screen-sharing menu bar pill (`is sharing your screen` / `Stop Sharing`) | **Hidden** (DisplayLink only) | `ControlCenter` cannot resolve the standalone CLI parent in LaunchServices (`OSStatus -10814`). |
+| Purple **Screen Sharing** menu bar pill (screen + person icon / `is sharing your screen`) | **Hidden** (DisplayLink only) | `ControlCenter` cannot resolve the standalone CLI parent in LaunchServices (`OSStatus -10814`). |
+| Purple **Screen Mirroring** menu bar pill (two overlapping rectangles) | **Hidden** by default (optional via `--keep-screen-mirroring`) | Native Apple Control Center preference (`ScreenMirroring = 8` / "Don't Show in Menu Bar"). |
 | Tiny 4px purple privacy dot to the right of the clock | **Stays** | `/usr/libexec/replayd` (`SCMediaAttributionManager`) only skips publishing to `STMediaStatusDomainPublisher` (`systemstatusd` / `SensorIndicatorsController`) if the client holds Apple's private entitlement `com.apple.private.screencapturekit.suppress-screen-indicator`, which requires disabling SIP/AMFI. |
 | Screen-sharing pill for every other app | **Stays** | Only DisplayLink is launched by `displaylink-quiet-launcher`. |
+
+## Verified on Real Hardware
+
+Verified on **Shorty (macOS 27.2.1, SIP enabled)** with a physical **Elgato Prompter** DisplayLink display running at **1024×600 @ 60 Hz**:
+
+- Both purple menu bar pills (Screen Sharing + Screen Mirroring) are 100% gone while Elgato Prompter is online at 1024×600 @ 60 Hz and DisplayLink's own menu bar icon works normally.
+- Starting screen capture in another app while DisplayLink is active immediately displays the purple Screen Sharing pill for that app.
+- Only the tiny 4px purple privacy dot to the right of the clock remains.
 
 ## Security Properties
 
@@ -40,12 +49,19 @@ Install (no `sudo` required):
 ./scripts/install.sh
 ```
 
+To keep Control Center's Screen Mirroring menu bar icon instead of hiding it:
+
+```sh
+./scripts/install.sh --keep-screen-mirroring
+```
+
 What `install.sh` does:
 1. Builds a universal (`arm64` + `x86_64`) binary and signs it (uses `CODESIGN_IDENTITY` if set, otherwise ad-hoc `-`).
 2. Installs it to `~/Library/Application Support/DisplayLinkQuietLauncher/displaylink-quiet-launcher`.
 3. Disables DisplayLink Manager's own LaunchServices autostart (`defaults write com.displaylink.DisplayLinkUserAgent AppAutostart -int 0`).
-4. Installs `~/Library/LaunchAgents/com.arthaxllc.displaylink-quiet-launcher.plist` (`RunAtLoad = true`, `KeepAlive = { SuccessfulExit = false }`, logging to `~/Library/Logs/displaylink-quiet-launcher.log`).
-5. Checks Screen Recording permission:
+4. Unless `--keep-screen-mirroring` is passed, hides Control Center's Screen Mirroring menu bar icon (`ScreenMirroring = 8`, `"NSStatusItem Visible ScreenMirroring" = false`, and restarts `ControlCenter`).
+5. Installs `~/Library/LaunchAgents/com.arthaxllc.displaylink-quiet-launcher.plist` (`RunAtLoad = true`, `KeepAlive = { SuccessfulExit = false }`, logging to `~/Library/Logs/displaylink-quiet-launcher.log`).
+6. Checks Screen Recording permission:
    - If already granted, loads and starts the LaunchAgent immediately.
    - If not yet granted, calls `--request-permission` to register `displaylink-quiet-launcher` in **System Settings > Privacy & Security > Screen & System Audio Recording** and prints the `launchctl` command to start it once you toggle the switch on.
 
@@ -80,11 +96,21 @@ The live integration test compiles a separate test-only binary (`-DALLOW_TEST_TA
 ./scripts/uninstall.sh
 ```
 
-This unloads and removes the LaunchAgent plist and `~/Library/Application Support/DisplayLinkQuietLauncher`. To re-enable DisplayLink Manager's built-in autostart:
+This unloads and removes the LaunchAgent plist and `~/Library/Application Support/DisplayLinkQuietLauncher`.
+
+To re-enable DisplayLink Manager's built-in autostart:
 
 ```sh
 defaults write com.displaylink.DisplayLinkUserAgent AppAutostart 1
 ```
+
+To restore Control Center's Screen Mirroring menu bar icon:
+
+```sh
+defaults -currentHost write com.apple.controlcenter ScreenMirroring -int 18 && killall ControlCenter
+```
+
+(Or set **System Settings > Control Center > Screen Mirroring** back to "Show When Active" or "Always Show in Menu Bar".)
 
 ## Troubleshooting
 
