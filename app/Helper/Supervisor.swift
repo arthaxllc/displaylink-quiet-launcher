@@ -54,9 +54,18 @@ final class Supervisor {
     }
 
     private func installSignalHandlers() {
-        for sig in [SIGTERM, SIGINT, SIGHUP, SIGCHLD, SIGPIPE] { signal(sig, SIG_IGN) }
+        // SIGCHLD must stay at its default action: ignoring it makes the kernel reap children
+        // automatically, and then exits (DisplayLink quitting or crashing) are never noticed.
+        for sig in [SIGTERM, SIGINT, SIGHUP, SIGPIPE] { signal(sig, SIG_IGN) }
+        signal(SIGCHLD, SIG_DFL)
         let chld = DispatchSource.makeSignalSource(signal: SIGCHLD, queue: queue)
         chld.setEventHandler { [weak self] in self?.reapChildren() }
+        // Safety net in case a SIGCHLD is coalesced or missed.
+        let sweep = DispatchSource.makeTimerSource(queue: queue)
+        sweep.schedule(deadline: .now() + 5, repeating: 5)
+        sweep.setEventHandler { [weak self] in self?.reapChildren() }
+        sweep.resume()
+        sources.append(sweep)
         chld.resume()
         sources.append(chld)
         for sig in [SIGTERM, SIGINT, SIGHUP] {
