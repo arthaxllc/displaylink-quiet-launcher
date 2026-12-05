@@ -1,5 +1,7 @@
 # macOS Screen-Sharing Indicator Research (macOS 27.2.1)
 
+> Historical research notes from version 0.x (the command-line `displaylink-quiet-launcher`). The mechanism is unchanged in 1.0; the launcher is now `quiet-display-helper`, installed and managed by the app. See [packaging.md](packaging.md) for the 1.0 layout.
+
 This document records the investigation behind `displaylink-quiet-launcher`, including supported routes checked, macOS 27.2.1 binary findings, why the `screen -dmS` workaround worked, why a dedicated launcher is cleaner and safer, and real-hardware verification with an Elgato Prompter DisplayLink display.
 
 ## 1. Problem Statement
@@ -48,7 +50,7 @@ Inspection of system daemons, preferences, and logs on macOS 27.2.1 (SIP enabled
 ### Pipeline B: Purple Screen-Mirroring Pill (`ControlCenter` `ScreenMirroring`)
 - Whenever DisplayLink's `CGVirtualDisplay` is active, `ControlCenter` displays the purple Screen Mirroring menu bar pill (two overlapping rectangles).
 - Setting `com.apple.controlcenter` `ScreenMirroring` to `8` (and `"NSStatusItem Visible ScreenMirroring"` to `false`) and restarting `ControlCenter` natively suppresses this pill — the same preference written by **System Settings > Control Center > Screen Mirroring -> "Don't Show in Menu Bar"**.
-- `scripts/install.sh` applies this preference by default and provides `--keep-screen-mirroring` for users who prefer to keep the Screen Mirroring icon.
+- The app applies this preference by default and has a switch to turn it back off.
 
 ### Pipeline C: Tiny 4px Purple Privacy Dot (`replayd` -> `systemstatusd` -> `ControlCenter` `sensor-indicators`)
 - Independently of LaunchServices, `/usr/libexec/replayd` (`SCMediaAttributionManager`) publishes an active screen-capture attribution (`scr:<name>`) to `STMediaStatusDomainPublisher` (`systemstatusd`).
@@ -70,14 +72,14 @@ A known community workaround is launching `DisplayLinkUserAgent` inside a detach
   3. **No target verification:** `screen` will happily execute any binary or symlink passed to it.
   4. **Lifecycle management:** `screen` does not cleanly integrate with `launchd` `KeepAlive` supervision or signal forwarding without extra glue.
 
-`displaylink-quiet-launcher` isolates the exact minimal mechanism into a dedicated, ~300-line C binary:
+The 0.x `displaylink-quiet-launcher` (a ~300-line C binary, now replaced by `quiet-display-helper`) isolated the exact minimal mechanism:
 - Runs directly under a user `LaunchAgent` (`ppid == 1`, session leader) with no Terminal window and no `screen` dependency.
 - Scopes the Screen Recording TCC grant exclusively to `displaylink-quiet-launcher`.
 - Hardcodes `/Applications/DisplayLink Manager.app/Contents/MacOS/DisplayLinkUserAgent`, rejects symlinks, and enforces DisplayLink's Apple Developer ID code signature (`com.displaylink.DisplayLinkUserAgent`, Team ID `73YQY62QM3`) via `Security.framework`.
 
 ## 5. Automated Verification on macOS 27.2.1
 
-`make test` validates the LaunchServices `-10814` mechanism end-to-end without requiring physical hardware attached, using a test-only build (`-DALLOW_TEST_TARGET`, compiled out of the production binary):
+In version 0.x, `make test` validated the LaunchServices `-10814` mechanism end-to-end without requiring physical hardware attached, using a test-only build (`-DALLOW_TEST_TARGET`, compiled out of the production binary):
 
 1. Compiles and ad-hoc signs a temporary LaunchServices-registered `SCStream` `.app` bundle (`TestCaptureProbe.app`) and registers it with `lsregister -f`.
 2. Launches `TestCaptureProbe` under `displaylink-quiet-launcher-test --daemonize` (reparenting to PID 1 as a session leader, mirroring `launchd`).
@@ -87,7 +89,7 @@ A known community workaround is launching `DisplayLinkUserAgent` inside a detach
 
 ## 6. Real-Hardware Verification (Elgato Prompter on macOS 27.2.1)
 
-Verified on **Shorty (macOS 27.2.1, SIP enabled)** with a physical **Elgato Prompter** DisplayLink display running at **1024×600 @ 60 Hz**:
+Verified on **an M4 Pro Mac (macOS 27.2.1, SIP enabled)** with a physical **Elgato Prompter** DisplayLink display running at **1024×600 @ 60 Hz**:
 
 1. **Two purple pills identified:** With DisplayLink Manager running normally, macOS displayed both the **Screen Sharing** pill (screen + person icon) and the **Screen Mirroring** pill (two overlapping rectangles, triggered by DisplayLink's `CGVirtualDisplay`).
 2. **Screen Sharing pill eliminated:** Under `displaylink-quiet-launcher`, `ControlCenter` logged `OSStatus error -10814` and screenshots confirmed the purple Screen Sharing pill disappeared while DisplayLink's own menu bar icon continued working normally.

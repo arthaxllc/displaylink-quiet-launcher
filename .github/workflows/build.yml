@@ -1,0 +1,20 @@
+name: build
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build universal app (ad-hoc signed)
+        run: CODESIGN_IDENTITY=- ./scripts/build-app.sh
+      - name: Check bundle layout
+        run: |
+          APP="build/Quiet Display Launcher.app"
+          lipo -info "$APP/Contents/MacOS/QuietDisplayLauncher" | grep -q "x86_64 arm64"
+          lipo -info "$APP/Contents/Helpers/quiet-display-helper" | grep -q "x86_64 arm64"
+          "$APP/Contents/Helpers/quiet-display-helper" --version
