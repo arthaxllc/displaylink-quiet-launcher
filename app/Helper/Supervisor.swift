@@ -63,7 +63,10 @@ final class Supervisor {
         // Safety net in case a SIGCHLD is coalesced or missed.
         let sweep = DispatchSource.makeTimerSource(queue: queue)
         sweep.schedule(deadline: .now() + 5, repeating: 5)
-        sweep.setEventHandler { [weak self] in self?.reapChildren() }
+        sweep.setEventHandler { [weak self] in
+            self?.reapChildren()
+            self?.replaceOutsideDisplayLink()
+        }
         sweep.resume()
         sources.append(sweep)
         chld.resume()
@@ -172,6 +175,26 @@ final class Supervisor {
                 appPIDs[pid] = nil
             }
         }
+    }
+
+    /// DisplayLink's own services can relaunch DisplayLinkUserAgent through LaunchServices (seen
+    /// right after it crashed). That copy shows the purple pill and competes for the display, so
+    /// replace it with a quiet one. Rate-limited so the two can never fight in a loop.
+    private var outsideReplacements: [Date] = []
+    private func replaceOutsideDisplayLink() {
+        guard dlWanted, screenRecordingGranted else { return }
+        let outside = Processes.pids(runningExecutable: QDL.displayLinkExecutablePath).filter { $0 != dlPID }
+        guard !outside.isEmpty else { return }
+        let now = Date()
+        outsideReplacements = outsideReplacements.filter { now.timeIntervalSince($0) < 300 }
+        guard outsideReplacements.count < 3 else { return }   // leave it; the app shows "opened outside"
+        outsideReplacements.append(now)
+        log("DisplayLink was started outside the quiet launcher (pid \(outside)); replacing it")
+        if let pid = dlPID {
+            dlPID = nil
+            Processes.terminate(pid)
+        }
+        startDisplayLink(replaceOutside: true)
     }
 
     private func scheduleDisplayLinkRestart() {

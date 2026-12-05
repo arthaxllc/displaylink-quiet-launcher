@@ -59,8 +59,9 @@ Then remove `quiet-display-helper` from **Screen & System Audio Recording**, and
   DisplayLink Manager runs quietly, is stopped, or was opened some other way (then it shows the
   pill).
 - **Restart DisplayLink Quietly:** quits any running DisplayLink Manager and starts it again through
-  the helper. Use this instead of opening DisplayLink Manager from Finder or Spotlight, which would
-  bring the pill back.
+  the helper. If DisplayLink Manager gets opened some other way (Finder, Spotlight, or DisplayLink's
+  own services relaunching it after a crash) while the helper is running it, the helper replaces that
+  copy within a few seconds (at most three times in five minutes).
 - **Start DisplayLink quietly at login** (on by default).
 - **Hide the Screen Mirroring icon in the menu bar** (on by default; turn it off to restore the
   previous Control Center setting).
