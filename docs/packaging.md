@@ -41,4 +41,27 @@ Other notes from the hardware run:
 - Turning on Screen Recording for the helper in System Settings asks for an administrator password.
 - DisplayLink Manager 17 runs its own setup wizard. Its Screen Recording step completes through the
   helper's permission. Its "Allow Background Activity" step (Login Items) must be turned on by the
-  user; until then its menu bar icon opens the wizard instead of its menu.
+  user. It is needed only for DisplayLink's menu: before it was on, the display already worked
+  quietly, but DisplayLink's menu bar icon reopened the wizard instead of its menu and settings.
+  After it was on, the Displays and Settings tabs opened normally, still with no pill.
+- After DisplayLink was killed (crash test), DisplayLink's own services relaunched a second
+  DisplayLinkUserAgent through LaunchServices within a second, outside the helper. The helper now
+  replaces such an instance (rate-limited), and the display came back quietly.
+
+## Hardware proof log (Elgato Prompter, macOS 27.2.1, SIP on, DisplayLink Manager 17.1)
+
+| Check | Result |
+| --- | --- |
+| Notarized DMG, Gatekeeper first-open dialog, first run sets up helper without Terminal | Pass |
+| In-place update keeps the helper running, the Screen Recording grant, and the approved list | Pass |
+| Prompter at 1024×600 with no Screen Sharing pill; Control Center logs `-10814` for the helper | Pass |
+| Screen Mirroring switch off shows the purple icon, on hides it | Pass |
+| Restart DisplayLink Quietly brings the display up through the helper | Pass |
+| DisplayLink crash: restarted by the helper; an outside relaunch is replaced | Pass |
+| DisplayLink menu (Displays tab) and Settings tab open while running quietly | Pass (after DisplayLink's own Login Items step) |
+| Same capture app opened normally (outside the list) shows the Screen Sharing pill | Pass |
+| Approve signed app: sheet with Team ID + requirement, helper's own password prompt, launch as helper child, captures with no pill | Pass |
+| Unsigned socket client asking the helper to launch | Refused |
+| Approved list edited outside the app | Rejected as a whole, shown in the app |
+| Approved app re-signed ad hoc | Shown as "signature no longer matches", launch refused |
+| Helper run from inside the app bundle | Not measured |
