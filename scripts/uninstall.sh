@@ -22,3 +22,7 @@ fi
 echo "==> Uninstall complete."
 echo "If you want DisplayLink Manager to launch automatically at login again, run:"
 echo "  defaults write com.displaylink.DisplayLinkUserAgent AppAutostart 1"
+echo ""
+echo "If you want to restore Control Center's Screen Mirroring menu bar icon, run:"
+echo "  defaults -currentHost write com.apple.controlcenter ScreenMirroring -int 18 && killall ControlCenter"
+echo "(Or set System Settings > Control Center > Screen Mirroring to \"Show When Active\" / \"Always Show in Menu Bar\".)"

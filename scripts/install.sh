@@ -1,6 +1,36 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+KEEP_SCREEN_MIRRORING=0
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Options:
+  --keep-screen-mirroring  Do not hide Control Center's Screen Mirroring menu bar icon
+  -h, --help               Show this help message
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --keep-screen-mirroring)
+            KEEP_SCREEN_MIRRORING=1
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+done
+
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LABEL="com.arthaxllc.displaylink-quiet-launcher"
 INSTALL_DIR="$HOME/Library/Application Support/DisplayLinkQuietLauncher"
@@ -20,6 +50,15 @@ install -m 0755 "$REPO_ROOT/build/displaylink-quiet-launcher" "$INSTALL_BIN"
 
 echo "==> Disabling DisplayLink Manager LaunchServices autostart..."
 defaults write com.displaylink.DisplayLinkUserAgent AppAutostart -int 0
+
+if [ "$KEEP_SCREEN_MIRRORING" -eq 0 ]; then
+    echo "==> Hiding Control Center Screen Mirroring menu bar icon..."
+    defaults -currentHost write com.apple.controlcenter ScreenMirroring -int 8
+    defaults write com.apple.controlcenter "NSStatusItem Visible ScreenMirroring" -bool false
+    killall ControlCenter 2>/dev/null || true
+else
+    echo "==> Keeping Control Center Screen Mirroring menu bar icon (--keep-screen-mirroring)."
+fi
 
 echo "==> Writing LaunchAgent plist to $PLIST_PATH..."
 cat > "$PLIST_PATH" <<EOF

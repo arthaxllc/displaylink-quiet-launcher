@@ -1,19 +1,27 @@
 # macOS Screen-Sharing Indicator Research (macOS 27.2.1)
 
-This document records the investigation behind `displaylink-quiet-launcher`, including supported routes ruled out, macOS 27.2.1 binary findings, why the `screen -dmS` workaround worked, why a dedicated launcher is cleaner and safer, and what remains to be validated on physical DisplayLink hardware.
+This document records the investigation behind `displaylink-quiet-launcher`, including supported routes checked, macOS 27.2.1 binary findings, why the `screen -dmS` workaround worked, why a dedicated launcher is cleaner and safer, and real-hardware verification with an Elgato Prompter DisplayLink display.
 
 ## 1. Problem Statement
 
-On Apple Silicon Macs, there is no public DriverKit framebuffer or virtual display output API that allows third-party USB display adapters (DisplayLink) to receive display frames directly from WindowServer. As a result, DisplayLink Manager (`DisplayLinkUserAgent`) creates a virtual display and captures it continuously using ScreenCaptureKit / display stream APIs.
+On Apple Silicon Macs, there is no public DriverKit framebuffer or virtual display output API that allows third-party USB display adapters (DisplayLink) to receive display frames directly from WindowServer. As a result, DisplayLink Manager (`DisplayLinkUserAgent`) creates a `CGVirtualDisplay` and captures it continuously using ScreenCaptureKit / display stream APIs.
 
-Because macOS treats any active ScreenCaptureKit display stream as screen sharing, ControlCenter displays a persistent, wide purple menu bar pill (`DisplayLink Manager is sharing your screen` / `Stop Sharing`) for the entire time a DisplayLink monitor is connected.
+Real-hardware testing revealed that this triggers **two** persistent purple menu bar pills for the entire time a DisplayLink monitor is connected:
+1. **Screen Sharing pill (screen + person icon):** `DisplayLink Manager is sharing your screen` / `Stop Sharing`, triggered by ScreenCaptureKit capture attribution.
+2. **Screen Mirroring pill (two overlapping rectangles):** triggered by Control Center whenever DisplayLink's `CGVirtualDisplay` is active.
 
-## 2. Supported Routes Checked and Ruled Out
+## 2. Supported Routes Checked
 
 Before building a workaround, all Apple-supported configuration paths were checked on macOS 27.2.1 (SIP enabled):
 
 1. **System Settings / Control Center:**
-   No user-facing toggle exists to hide or collapse the screen-sharing menu bar indicator.
+   - **Screen Sharing pill:** No user-facing toggle exists to hide or collapse the screen-sharing menu bar indicator.
+   - **Screen Mirroring pill:** Apple *does* provide a native setting: **System Settings > Control Center > Screen Mirroring -> "Don't Show in Menu Bar"**, backed by:
+     ```bash
+     defaults -currentHost write com.apple.controlcenter ScreenMirroring -int 8
+     defaults write com.apple.controlcenter "NSStatusItem Visible ScreenMirroring" -bool false
+     killall ControlCenter
+     ```
 2. **`/usr/bin/system-override`:**
    Inspected on macOS 27.2.1. Only supports camera-related overrides:
    - `suppress-sw-camera-indication-on-external-displays`
@@ -26,18 +34,23 @@ Before building a workaround, all Apple-supported configuration paths were check
 
 ## 3. macOS 27.2.1 Binary Findings
 
-Inspection of system daemons and logs on macOS 27.2.1 (SIP enabled) revealed two distinct indicator pipelines:
+Inspection of system daemons, preferences, and logs on macOS 27.2.1 (SIP enabled) revealed three distinct indicator pipelines:
 
-### Pipeline A: Giant Purple Screen-Sharing Pill (`ControlCenter` `audiovideo` / `contentSharing`)
+### Pipeline A: Purple Screen-Sharing Pill (`ControlCenter` `audiovideo` / `contentSharing`)
 - When a process starts an `SCStream`, `/usr/libexec/replayd` resolves the responsible/attributing process for the capture session and publishes a content-sharing stream update (`com.apple.controlcenter:contentSharing`).
 - `ControlCenter` (`com.apple.controlcenter:audiovideo`) receives the attributed bundle/process identifier and attempts to resolve its localized display name and app metadata via LaunchServices.
 - If the attributed process is a standalone CLI binary that is **not** inside a LaunchServices-registered `.app` bundle, LaunchServices returns `OSStatus error -10814` (`kLSApplicationNotFoundErr`):
   ```
   ControlCenter [com.apple.controlcenter:audiovideo] Unable to get localized name for displaylink-quiet-launcher-test. The operation couldn’t be completed. (OSStatus error -10814.)
   ```
-- When LaunchServices lookup fails with `-10814`, `ControlCenter` (and `MenuBarAgent` / content-sharing menu bar item) **does not render the giant purple screen-sharing pill**.
+- When LaunchServices lookup fails with `-10814`, `ControlCenter` (and `MenuBarAgent` / content-sharing menu bar item) **does not render the purple Screen Sharing pill**.
 
-### Pipeline B: Tiny 4px Purple Privacy Dot (`replayd` -> `systemstatusd` -> `ControlCenter` `sensor-indicators`)
+### Pipeline B: Purple Screen-Mirroring Pill (`ControlCenter` `ScreenMirroring`)
+- Whenever DisplayLink's `CGVirtualDisplay` is active, `ControlCenter` displays the purple Screen Mirroring menu bar pill (two overlapping rectangles).
+- Setting `com.apple.controlcenter` `ScreenMirroring` to `8` (and `"NSStatusItem Visible ScreenMirroring"` to `false`) and restarting `ControlCenter` natively suppresses this pill — the same preference written by **System Settings > Control Center > Screen Mirroring -> "Don't Show in Menu Bar"**.
+- `scripts/install.sh` applies this preference by default and provides `--keep-screen-mirroring` for users who prefer to keep the Screen Mirroring icon.
+
+### Pipeline C: Tiny 4px Purple Privacy Dot (`replayd` -> `systemstatusd` -> `ControlCenter` `sensor-indicators`)
 - Independently of LaunchServices, `/usr/libexec/replayd` (`SCMediaAttributionManager`) publishes an active screen-capture attribution (`scr:<name>`) to `STMediaStatusDomainPublisher` (`systemstatusd`).
 - `ControlCenter`'s `SensorIndicatorsController` (`com.apple.controlcenter:sensor-indicators`) renders the tiny 4px purple dot to the right of the menu bar clock whenever `systemstatusd` reports an active `scr` attribution.
 - `replayd` only skips publishing to `STMediaStatusDomainPublisher` if the capturing client holds Apple's private entitlement:
@@ -62,9 +75,9 @@ A known community workaround is launching `DisplayLinkUserAgent` inside a detach
 - Scopes the Screen Recording TCC grant exclusively to `displaylink-quiet-launcher`.
 - Hardcodes `/Applications/DisplayLink Manager.app/Contents/MacOS/DisplayLinkUserAgent`, rejects symlinks, and enforces DisplayLink's Apple Developer ID code signature (`com.displaylink.DisplayLinkUserAgent`, Team ID `73YQY62QM3`) via `Security.framework`.
 
-## 5. Automated Verification on macOS 27.2.1 (No Physical DisplayLink Hardware)
+## 5. Automated Verification on macOS 27.2.1
 
-Because the development machine (Shorty, macOS 27.2.1, SIP enabled) has no DisplayLink hardware attached, `make test` validates the mechanism end-to-end using a test-only build (`-DALLOW_TEST_TARGET`, compiled out of the production binary):
+`make test` validates the LaunchServices `-10814` mechanism end-to-end without requiring physical hardware attached, using a test-only build (`-DALLOW_TEST_TARGET`, compiled out of the production binary):
 
 1. Compiles and ad-hoc signs a temporary LaunchServices-registered `SCStream` `.app` bundle (`TestCaptureProbe.app`) and registers it with `lsregister -f`.
 2. Launches `TestCaptureProbe` under `displaylink-quiet-launcher-test --daemonize` (reparenting to PID 1 as a session leader, mirroring `launchd`).
@@ -72,12 +85,13 @@ Because the development machine (Shorty, macOS 27.2.1, SIP enabled) has no Displ
 4. Queries macOS unified logs and asserts `ControlCenter` (`com.apple.controlcenter:audiovideo`) logs `Unable to get localized name for displaylink-quiet-launcher-test` with `OSStatus error -10814`.
 5. Unregisters `TestCaptureProbe.app` (`lsregister -u`) and removes all temporary files.
 
-## 6. Pending Validation with Physical DisplayLink Hardware
+## 6. Real-Hardware Verification (Elgato Prompter on macOS 27.2.1)
 
-The following items should be verified on a Mac with a physical DisplayLink dock/adapter connected:
+Verified on **Shorty (macOS 27.2.1, SIP enabled)** with a physical **Elgato Prompter** DisplayLink display running at **1024×600 @ 60 Hz**:
 
-1. **First-time TCC grant flow:** Run `./scripts/install.sh`, verify `displaylink-quiet-launcher` appears in *System Settings > Privacy & Security > Screen & System Audio Recording*, toggle it on, and run `launchctl kickstart -k gui/$(id -u)/com.arthaxllc.displaylink-quiet-launcher`.
-2. **DisplayLink code signature verification:** Confirm `--check` passes against the installed `/Applications/DisplayLink Manager.app/Contents/MacOS/DisplayLinkUserAgent` (Team ID `73YQY62QM3`, identifier `com.displaylink.DisplayLinkUserAgent`).
-3. **Visual menu bar check:** Confirm DisplayLink drives the external monitor normally, the DisplayLink menu bar icon remains functional, the giant purple screen-sharing pill does **not** appear, and the tiny 4px purple dot next to the clock behaves as expected.
-4. **Sleep/wake and hot-plug resilience:** Verify DisplayLink reconnects cleanly after display hot-plug and system sleep/wake without triggering the pill or crashing the LaunchAgent.
-5. **Other apps unaffected:** Start screen sharing in Zoom/Chrome/OBS while DisplayLink is active and confirm the normal purple screen-sharing pill still appears for those apps.
+1. **Two purple pills identified:** With DisplayLink Manager running normally, macOS displayed both the **Screen Sharing** pill (screen + person icon) and the **Screen Mirroring** pill (two overlapping rectangles, triggered by DisplayLink's `CGVirtualDisplay`).
+2. **Screen Sharing pill eliminated:** Under `displaylink-quiet-launcher`, `ControlCenter` logged `OSStatus error -10814` and screenshots confirmed the purple Screen Sharing pill disappeared while DisplayLink's own menu bar icon continued working normally.
+3. **Screen Mirroring pill eliminated:** Applying Apple's Control Center preference (`defaults -currentHost write com.apple.controlcenter ScreenMirroring -int 8`, `defaults write com.apple.controlcenter "NSStatusItem Visible ScreenMirroring" -bool false`, `killall ControlCenter`) eliminated the purple Screen Mirroring pill.
+4. **Combined result:** With both applied, **both purple pills are 100% gone** while Elgato Prompter remains online at 1024×600 @ 60 Hz and DisplayLink's own icon works normally.
+5. **Other apps unaffected:** Starting screen capture in another app while DisplayLink was active immediately displayed the purple Screen Sharing pill for that app.
+6. **Remaining indicator:** Only the tiny 4px purple privacy dot to the right of the clock remains (requires Apple's private entitlement `com.apple.private.screencapturekit.suppress-screen-indicator` / SIP disabled).
