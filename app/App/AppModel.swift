@@ -11,7 +11,6 @@ final class AppModel: ObservableObject {
     @Published var message: String?
     @Published var pendingApproval: SigningDetails?
     @Published var launchAtLogin = Installer.launchAtLogin
-    @Published var screenMirroringHidden = Installer.screenMirroringHidden
 
     private var timer: Timer?
     private var didSetup = false
@@ -26,9 +25,8 @@ final class AppModel: ObservableObject {
                 self.setupError = err
                 self.launchAtLogin = Installer.launchAtLogin
                 if firstRun && err == nil && !UserDefaults.standard.bool(forKey: "didApplyMirroringDefault") {
-                    // Hide the Screen Mirroring icon by default on first run (switch can undo it).
+                    // Hide the Screen Mirroring icon by default on first run, as in v1.0.0.
                     Installer.setScreenMirroringHidden(true)
-                    self.screenMirroringHidden = Installer.screenMirroringHidden
                 }
                 UserDefaults.standard.set(true, forKey: "didApplyMirroringDefault")
                 self.refresh()
@@ -130,11 +128,6 @@ final class AppModel: ObservableObject {
     func setLaunchAtLogin(_ on: Bool) {
         if let err = Installer.setLaunchAtLogin(on) { message = err }
         launchAtLogin = Installer.launchAtLogin
-    }
-
-    func setScreenMirroringHidden(_ on: Bool) {
-        Installer.setScreenMirroringHidden(on)
-        screenMirroringHidden = Installer.screenMirroringHidden
     }
 
     func restartHelper() {

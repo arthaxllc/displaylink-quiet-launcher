@@ -55,7 +55,7 @@ Other notes from the hardware run:
 | Notarized DMG, Gatekeeper first-open dialog, first run sets up helper without Terminal | Pass |
 | In-place update keeps the helper running, the Screen Recording grant, and the approved list | Pass |
 | Prompter at 1024×600 with no Screen Sharing pill; Control Center logs `-10814` for the helper | Pass |
-| Screen Mirroring switch off shows the purple icon, on hides it | Pass |
+| Screen Mirroring icon hidden by default; users can show it in System Settings | Pass |
 | Restart DisplayLink Quietly brings the display up through the helper | Pass |
 | DisplayLink crash: restarted by the helper; an outside relaunch is replaced | Pass |
 | DisplayLink menu (Displays tab) and Settings tab open while running quietly | Pass (after DisplayLink's own Login Items step) |

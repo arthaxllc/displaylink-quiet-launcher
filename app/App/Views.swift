@@ -197,8 +197,6 @@ struct SettingsView: View {
         Section("Options") {
             Toggle("Start DisplayLink quietly at login", isOn: Binding(
                 get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-            Toggle("Hide the Screen Mirroring icon in the menu bar", isOn: Binding(
-                get: { model.screenMirroringHidden }, set: { model.setScreenMirroringHidden($0) }))
             Toggle("Show \(QDL.appName) in the menu bar", isOn: $showMenuBarItem)
         }
     }
