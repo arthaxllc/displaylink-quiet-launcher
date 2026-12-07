@@ -53,6 +53,9 @@ struct MenuBarContent: View {
             NSApp.activate(ignoringOtherApps: true)
         }
         Divider()
+        Link("Website", destination: URL(string: "https://arthax.net/quiet-display-launcher.html")!)
+        Link("Check for updates on GitHub", destination: URL(string: "https://github.com/arthaxllc/displaylink-quiet-launcher/releases/latest")!)
+        Divider()
         Button("Quit") { NSApp.terminate(nil) }
     }
 }
@@ -106,8 +109,17 @@ struct SettingsView: View {
                     Button("Uninstall…", role: .destructive) { confirmUninstall = true }
                 }
             } footer: {
-                Text("\(QDL.appName) \(QDL.version). Not affiliated with Synaptics or DisplayLink.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Version \(QDL.version)")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        Link("Website", destination: URL(string: "https://arthax.net/quiet-display-launcher.html")!)
+                        Link("Check for updates on GitHub", destination: URL(string: "https://github.com/arthaxllc/displaylink-quiet-launcher/releases/latest")!)
+                    }
+                    .font(.footnote)
+                    Text("Not affiliated with Synaptics or DisplayLink.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
         }
         .formStyle(.grouped)
