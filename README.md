@@ -50,8 +50,7 @@ security delete-generic-password -s com.arthaxllc.QuietDisplayLauncher.approved-
 defaults write com.displaylink.DisplayLinkUserAgent AppAutostart -int 1
 ```
 
-Then remove `quiet-display-helper` from **Screen & System Audio Recording**, and set
-To show the icon again, use **System Settings > Menu Bar / Control Center > Screen Mirroring**.
+Then remove `quiet-display-helper` from **Screen & System Audio Recording**.
 
 ## The app
 
@@ -63,8 +62,8 @@ To show the icon again, use **System Settings > Menu Bar / Control Center > Scre
   own services relaunching it after a crash) while the helper is running it, the helper replaces that
   copy within a few seconds (at most three times in five minutes).
 - **Start DisplayLink quietly at login** (on by default).
-- The app hides the Screen Mirroring icon by default. To show it again, use **System Settings >
-  Menu Bar / Control Center > Screen Mirroring**.
+- The app hides the Screen Mirroring icon by default. To show it again, use **System Settings > Menu
+  Bar / Control Center > Screen Mirroring**.
 - **Show Quiet Display Launcher in the menu bar** (off by default): an optional menu bar item with
   status and the restart button.
 - **Approved apps:** other apps you want launched the same way (for example a screen recorder you
