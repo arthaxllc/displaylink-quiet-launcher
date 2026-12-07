@@ -51,7 +51,7 @@ defaults write com.displaylink.DisplayLinkUserAgent AppAutostart -int 1
 ```
 
 Then remove `quiet-display-helper` from **Screen & System Audio Recording**, and set
-**System Settings › Control Center › Screen Mirroring** back to “Show When Active” if you want it.
+To show the icon again, use **System Settings > Menu Bar / Control Center > Screen Mirroring**.
 
 ## The app
 
@@ -63,8 +63,8 @@ Then remove `quiet-display-helper` from **Screen & System Audio Recording**, and
   own services relaunching it after a crash) while the helper is running it, the helper replaces that
   copy within a few seconds (at most three times in five minutes).
 - **Start DisplayLink quietly at login** (on by default).
-- **Hide the Screen Mirroring icon in the menu bar** (on by default; turn it off to restore the
-  previous Control Center setting).
+- The app hides the Screen Mirroring icon by default. To show it again, use **System Settings >
+  Menu Bar / Control Center > Screen Mirroring**.
 - **Show Quiet Display Launcher in the menu bar** (off by default): an optional menu bar item with
   status and the restart button.
 - **Approved apps:** other apps you want launched the same way (for example a screen recorder you
@@ -108,7 +108,7 @@ The research behind the approach is in [docs/research.md](docs/research.md).
 | Indicator | Result |
 | --- | --- |
 | Purple Screen Sharing pill for DisplayLink | Hidden |
-| Purple Screen Mirroring icon | Hidden while the switch is on (Apple's own Control Center setting) |
+| Purple Screen Mirroring icon | Hidden by default; control its visibility in System Settings |
 | Small purple privacy dot next to the clock | Stays (hiding it needs a private Apple entitlement) |
 | Screen Sharing pill for every other app | Stays |
 
