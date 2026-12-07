@@ -33,6 +33,8 @@ Requirements: macOS 13 or later (Apple silicon or Intel) and
 [DisplayLink Manager](https://www.synaptics.com/products/displaylink-graphics/downloads/macos)
 installed in `/Applications`. The app is signed with a Developer ID and notarized by Apple.
 
+Project website: [arthax.net](https://arthax.net/). To check for a newer version, visit [GitHub Releases](https://github.com/arthaxllc/displaylink-quiet-launcher/releases/latest).
+
 ### Uninstall
 
 Open the app, click **Uninstall…**, and choose **Uninstall and Move App to Trash**. This stops
@@ -135,3 +137,7 @@ app used for manual checks).
 
 Version 0.x was a command-line installer (`scripts/install.sh`). Version 1.0 removes that install
 automatically on first run.
+
+## License
+
+Quiet Display Launcher is licensed under the [MIT License](LICENSE).

@@ -155,15 +155,43 @@ final class AppModel: ObservableObject {
             await MainActor.run {
                 self.busy = nil
                 let alert = NSAlert()
-                alert.messageText = "\(QDL.appName) was uninstalled"
-                alert.informativeText = notes.joined(separator: "\n")
-                    + (moveToTrash ? "\n\nThe app will now move itself to the Trash." : "\n\nYou can now move the app to the Trash.")
-                alert.runModal()
                 if moveToTrash {
-                    NSWorkspace.shared.recycle([Bundle.main.bundleURL]) { _, _ in
-                        DispatchQueue.main.async { NSApp.terminate(nil) }
+                    let appURL = Bundle.main.bundleURL
+                    var resultShown = false
+                    let showResult: (Error?, Bool) -> Void = { error, timedOut in
+                        DispatchQueue.main.async {
+                            guard !resultShown else { return }
+                            let appWasMoved = !FileManager.default.fileExists(atPath: appURL.path)
+                            guard appWasMoved || error != nil || timedOut else { return }
+                            resultShown = true
+
+                            let result = NSAlert()
+                            if appWasMoved {
+                                result.messageText = "\(QDL.appName) was uninstalled"
+                                result.informativeText = notes.joined(separator: "\n") + "\n\nThe app was moved to the Trash."
+                                result.runModal()
+                            } else {
+                                result.messageText = "Support files were removed, but the app could not be moved to the Trash"
+                                result.informativeText = notes.joined(separator: "\n")
+                                    + "\n\n\(error?.localizedDescription ?? "macOS left the app in Applications.")\n\nYou can drag Quiet Display Launcher from Applications to the Trash. If macOS blocked the move, allow it under System Settings > Privacy & Security > App Management."
+                                result.addButton(withTitle: "Open App Management Settings")
+                                result.addButton(withTitle: "OK")
+                                if result.runModal() == .alertFirstButtonReturn {
+                                    let settings = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AppManagement")!
+                                    NSWorkspace.shared.open(settings)
+                                }
+                            }
+                            NSApp.terminate(nil)
+                        }
                     }
+                    NSWorkspace.shared.recycle([appURL]) { _, error in showResult(error, false) }
+                    // Some macOS versions move the running bundle before the recycle callback
+                    // returns. Report the result from the actual bundle location in that case.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { showResult(nil, true) }
                 } else {
+                    alert.messageText = "\(QDL.appName) support was removed"
+                    alert.informativeText = notes.joined(separator: "\n") + "\n\nYou can now move the app to the Trash."
+                    alert.runModal()
                     NSApp.terminate(nil)
                 }
             }

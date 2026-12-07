@@ -5,7 +5,7 @@ import Foundation
 
 enum QDL {
     static let appName = "Quiet Display Launcher"
-    static let version = "1.0.1"
+    static let version = "1.0.2"
 
     static let appBundleID = "com.arthaxllc.QuietDisplayLauncher"
     static let helperIdentifier = "com.arthaxllc.QuietDisplayLauncher.helper"

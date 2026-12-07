@@ -215,6 +215,7 @@ enum Installer {
             setScreenMirroringHidden(false)
             notes.append("Restored the Control Center Screen Mirroring icon.")
         }
+        defaults.removePersistentDomain(forName: QDL.appBundleID)
         let (rc, _) = run("/usr/bin/tccutil", ["reset", "ScreenCapture", QDL.helperIdentifier])
         notes.append(rc == 0
             ? "Removed the helper's Screen Recording permission."
