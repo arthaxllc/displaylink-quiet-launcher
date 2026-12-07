@@ -159,20 +159,21 @@ final class AppModel: ObservableObject {
                     NSWorkspace.shared.recycle([Bundle.main.bundleURL]) { _, error in
                         DispatchQueue.main.async {
                             let result = NSAlert()
-                            if let error {
+                            let appWasMoved = !FileManager.default.fileExists(atPath: Bundle.main.bundleURL.path)
+                            if appWasMoved {
+                                result.messageText = "\(QDL.appName) was uninstalled"
+                                result.informativeText = notes.joined(separator: "\n") + "\n\nThe app was moved to the Trash."
+                                result.runModal()
+                            } else {
                                 result.messageText = "Support files were removed, but the app could not be moved to the Trash"
                                 result.informativeText = notes.joined(separator: "\n")
-                                    + "\n\n\(error.localizedDescription)\n\nYou can drag Quiet Display Launcher from Applications to the Trash. If macOS blocked the move, allow it under System Settings > Privacy & Security > App Management."
+                                    + "\n\n\(error?.localizedDescription ?? "macOS left the app in Applications.")\n\nYou can drag Quiet Display Launcher from Applications to the Trash. If macOS blocked the move, allow it under System Settings > Privacy & Security > App Management."
                                 result.addButton(withTitle: "Open App Management Settings")
                                 result.addButton(withTitle: "OK")
                                 if result.runModal() == .alertFirstButtonReturn {
                                     let settings = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AppManagement")!
                                     NSWorkspace.shared.open(settings)
                                 }
-                            } else {
-                                result.messageText = "\(QDL.appName) was uninstalled"
-                                result.informativeText = notes.joined(separator: "\n") + "\n\nThe app was moved to the Trash."
-                                result.runModal()
                             }
                             NSApp.terminate(nil)
                         }
