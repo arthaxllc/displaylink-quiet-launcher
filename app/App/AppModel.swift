@@ -156,10 +156,16 @@ final class AppModel: ObservableObject {
                 self.busy = nil
                 let alert = NSAlert()
                 if moveToTrash {
-                    NSWorkspace.shared.recycle([Bundle.main.bundleURL]) { _, error in
+                    let appURL = Bundle.main.bundleURL
+                    var resultShown = false
+                    let showResult: (Error?, Bool) -> Void = { error, timedOut in
                         DispatchQueue.main.async {
+                            guard !resultShown else { return }
+                            let appWasMoved = !FileManager.default.fileExists(atPath: appURL.path)
+                            guard appWasMoved || error != nil || timedOut else { return }
+                            resultShown = true
+
                             let result = NSAlert()
-                            let appWasMoved = !FileManager.default.fileExists(atPath: Bundle.main.bundleURL.path)
                             if appWasMoved {
                                 result.messageText = "\(QDL.appName) was uninstalled"
                                 result.informativeText = notes.joined(separator: "\n") + "\n\nThe app was moved to the Trash."
@@ -178,6 +184,10 @@ final class AppModel: ObservableObject {
                             NSApp.terminate(nil)
                         }
                     }
+                    NSWorkspace.shared.recycle([appURL]) { _, error in showResult(error, false) }
+                    // Some macOS versions move the running bundle before the recycle callback
+                    // returns. Report the result from the actual bundle location in that case.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { showResult(nil, true) }
                 } else {
                     alert.messageText = "\(QDL.appName) support was removed"
                     alert.informativeText = notes.joined(separator: "\n") + "\n\nYou can now move the app to the Trash."
