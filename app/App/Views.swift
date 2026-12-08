@@ -6,7 +6,7 @@ extension Notification.Name {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Apps dropped on the Dock icon or opened with the app go to the same approval sheet as Add App….
+    /// Apps opened with the app go to the same approval sheet as Add App….
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.pathExtension == "app" {
             NotificationCenter.default.post(name: .reviewAppRequest, object: url)
@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !UserDefaults.standard.bool(forKey: "showMenuBarItem")
+        false
     }
 }
 
@@ -22,20 +22,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct QuietDisplayLauncherApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var model = AppModel()
-    @AppStorage("showMenuBarItem") private var showMenuBarItem = false
 
     var body: some Scene {
         Window(QDL.appName, id: "main") {
             SettingsView()
                 .environmentObject(model)
-                .onAppear { model.setupIfNeeded() }
+                .onAppear {
+                    model.setupIfNeeded()
+                    NSApp.activate(ignoringOtherApps: true)
+                }
         }
         .windowResizability(.contentSize)
 
-        MenuBarExtra(isInserted: $showMenuBarItem) {
+        MenuBarExtra(QDL.appName, systemImage: "display") {
             MenuBarContent().environmentObject(model)
-        } label: {
-            Image(systemName: "display")
         }
     }
 }
@@ -90,7 +90,6 @@ struct StatusRow: View {
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("showMenuBarItem") private var showMenuBarItem = false
     @State private var confirmUninstall = false
 
     var body: some View {
@@ -209,7 +208,6 @@ struct SettingsView: View {
         Section("Options") {
             Toggle("Start DisplayLink quietly at login", isOn: Binding(
                 get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-            Toggle("Show \(QDL.appName) in the menu bar", isOn: $showMenuBarItem)
         }
     }
 
