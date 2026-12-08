@@ -4,6 +4,7 @@
 #
 #   CODESIGN_IDENTITY  Developer ID Application identity (or "auto")
 #   NOTARY_PROFILE     notarytool keychain profile (xcrun notarytool store-credentials <name> ...)
+#   NOTARY_KEYCHAIN    optional keychain path for notarytool (--keychain)
 #   OUT_DIR            optional extra directory to copy the verified artifacts into
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,7 +22,7 @@ NAME="QuietDisplayLauncher-$VERSION"
 
 echo "==> Notarizing app"
 ditto -c -k --keepParent "$APP" "$REL/notarize-app.zip"
-xcrun notarytool submit "$REL/notarize-app.zip" --keychain-profile "$NOTARY_PROFILE" --wait
+xcrun notarytool submit "$REL/notarize-app.zip" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} --wait
 xcrun stapler staple "$APP"
 rm "$REL/notarize-app.zip"
 
@@ -38,7 +39,7 @@ if [ "$IDENTITY" = "auto" ]; then
 fi
 codesign --force --sign "$IDENTITY" --timestamp "$REL/$NAME.dmg"
 echo "==> Notarizing DMG"
-xcrun notarytool submit "$REL/$NAME.dmg" --keychain-profile "$NOTARY_PROFILE" --wait
+xcrun notarytool submit "$REL/$NAME.dmg" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} --wait
 xcrun stapler staple "$REL/$NAME.dmg"
 
 ditto -c -k --keepParent "$APP" "$REL/$NAME.zip"
