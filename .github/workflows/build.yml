@@ -17,4 +17,5 @@ jobs:
           APP="build/Quiet Display Launcher.app"
           lipo -info "$APP/Contents/MacOS/QuietDisplayLauncher" | grep -q "x86_64 arm64"
           lipo -info "$APP/Contents/Helpers/quiet-display-helper" | grep -q "x86_64 arm64"
+          /usr/libexec/PlistBuddy -c "Print :LSUIElement" "$APP/Contents/Info.plist" | grep -qx "true"
           "$APP/Contents/Helpers/quiet-display-helper" --version
