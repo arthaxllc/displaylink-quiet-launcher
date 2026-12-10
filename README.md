@@ -6,8 +6,9 @@ display is connected, and that can hide Control Center's **Screen Mirroring** ic
 DisplayLink Manager is not modified, and every other app that records the screen still shows the
 pill as usual.
 
-Current version: **1.0.2**. It adds Website and Check for updates links to the settings window and
-the menu bar item, and fixes how uninstall reports its result (see [Uninstall](#uninstall)).
+Current version: **1.0.3**. It runs as a menu bar app with no Dock icon, and the menu bar item is
+always shown. 1.0.2 added Website and Check for updates links to the settings window and the menu
+bar item, and fixed how uninstall reports its result (see [Uninstall](#uninstall)).
 
 > Quiet Display Launcher is an independent project. It is not affiliated with, endorsed by or
 > sponsored by Synaptics Incorporated. DisplayLink is a trademark of Synaptics Incorporated.
@@ -149,9 +150,13 @@ CODESIGN_IDENTITY=auto NOTARY_PROFILE=<notarytool profile> make release   # sign
 make clean    # remove build/ and tests/build/
 ```
 
+If the notarytool profile is stored in a keychain other than the login keychain, also set
+`NOTARY_KEYCHAIN=<path>`.
+
 The version number is set in `app/Shared/Shared.swift` (`QDL.version`). The GitHub Actions
-`build` workflow builds the universal app ad-hoc signed and checks the bundle layout on every pull
-request and push to `main`.
+`build` workflow builds the universal app ad-hoc signed and checks the bundle layout (including
+`LSUIElement`) on every pull request and push to `main`. The `production-uptime` workflow is
+unrelated to the app: it checks Art Hax and StixCut sites, update feeds and downloads every hour.
 
 Layout:
 
