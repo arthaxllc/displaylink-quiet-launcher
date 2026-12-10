@@ -18,4 +18,4 @@ if [ "$IDENTITY" != "-" ]; then
     rm -rf "$B/Unsigned.app/Contents/_CodeSignature"
     ARGS=("$SIGNED" "$B/Adhoc.app" "$B/Unsigned.app")
 fi
-"$B/selftest" "${ARGS[@]}"
+"$B/selftest" ${ARGS[@]+"${ARGS[@]}"}

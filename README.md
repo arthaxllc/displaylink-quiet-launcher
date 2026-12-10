@@ -81,8 +81,8 @@ Screen Mirroring**.
 - **Start DisplayLink quietly at login** (on by default).
 - The app hides the Screen Mirroring icon by default. To show it again, use **System Settings > Menu
   Bar / Control Center > Screen Mirroring**.
-- **Show Quiet Display Launcher in the menu bar** (off by default): an optional menu bar item with
-  status and the restart button.
+- **Menu bar app:** Quiet Display Launcher runs in the macOS menu bar (not in the Dock) with
+  status, the restart button, and access to the settings window.
 - **Approved apps:** other apps you want launched the same way (for example a screen recorder you
   trust). See below.
 - **Website** and **Check for updates on GitHub** links in the settings window footer and in the
@@ -92,7 +92,7 @@ DisplayLink Manager keeps its own menu bar icon, menu and settings window.
 
 ### Approved apps
 
-Click **Add App…** and choose an app (or drag the app onto the window or the Dock icon), and check the sheet: name, path, bundle ID, developer Team ID,
+Click **Add App…** and choose an app (or drag the app onto the window), and check the sheet: name, path, bundle ID, developer Team ID,
 signing certificate and code signing requirement. Click **Approve…**; macOS then asks for Touch ID
 or your password (this prompt comes from the helper itself). Approved apps get a **Launch** button.
 

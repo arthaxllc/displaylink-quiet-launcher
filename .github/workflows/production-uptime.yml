@@ -1,0 +1,125 @@
+name: Production uptime checks
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/production-uptime.yml
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Check production endpoints
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures
+          import json
+          import urllib.error
+          import urllib.request
+          import xml.etree.ElementTree as ET
+
+          CHECKS = [
+              ("arthax-root", "https://arthax.net/", "html", "GET"),
+              ("arthax-www", "https://www.arthax.net/", "html", "GET"),
+              ("stixcut-root", "https://stixcut.com/", "html", "GET"),
+              ("stixcut-www", "https://www.stixcut.com/", "html", "GET"),
+              ("license-health", "https://license.arthax.net/healthz", "health", "GET"),
+              ("store-api-health", "https://license.arthax.net/store-api/healthz", "health", "GET"),
+              ("stixcut-license-health", "https://register.stixcut.com/health", "health", "GET"),
+              ("menuview-appcast", "https://arthax.net/updates/appcast.xml", "xml", "GET"),
+              ("calendarwidget-appcast", "https://arthax.net/updates/calendarwidget-appcast.xml", "xml", "GET"),
+              ("targetdisplay-appcast", "https://arthax.net/updates/targetdisplay-appcast.xml", "xml", "GET"),
+              ("sideband-appcast", "https://arthax.net/updates/targetflow-appcast.xml", "xml", "GET"),
+              ("stixcut-appcast", "https://stixcut.com/updates/appcast.xml", "xml", "GET"),
+              ("stixcut-motd-macos", "https://stixcut.com/motd/feed.json?app=1.0.23&os=macos&ch=stable", "motd", "GET"),
+              ("stixcut-motd-windows", "https://stixcut.com/motd/feed.json?app=1.0.23&os=windows&ch=stable", "motd", "GET"),
+              ("menuview-download", "https://downloads.arthax.net/MenuView-1.2.4+2026.12.9003.dmg", "download", "HEAD"),
+              ("calendarwidget-download", "https://downloads.arthax.net/CalendarWidget-1.1.0+2026.06.36885.dmg", "download", "HEAD"),
+              ("targetdisplay-download", "https://downloads.arthax.net/TargetFlow-4.0+2026.11.36155.dmg", "download", "HEAD"),
+              ("sideband-download", "https://downloads.arthax.net/TargetFlow-0.4.0+2026.07.2811.dmg", "download", "HEAD"),
+              ("stixcut-download", "https://downloads.stixcut.com/StixCut-1.0.23+2026.11.6104.dmg", "download", "HEAD"),
+          ]
+
+          BODY_LIMITS = {"html": 4096, "health": 4096, "xml": 65536, "motd": 65536}
+          TIMEOUT_SECONDS = 12
+
+          def check_endpoint(check):
+              name, url, kind, method = check
+              request = urllib.request.Request(
+                  url,
+                  method=method,
+                  headers={"User-Agent": "arthax-production-uptime/1.0"},
+              )
+              body_limit = BODY_LIMITS.get(kind, 0)
+              try:
+                  with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+                      status = response.status
+                      content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+                      body = response.read(body_limit) if method == "GET" else b""
+              except urllib.error.HTTPError as error:
+                  status = error.code
+                  content_type = error.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+                  body = b""
+                  error.close()
+              except Exception as error:
+                  return name, f"request failed ({type(error).__name__})"
+
+              if status != 200:
+                  return name, f"expected HTTP 200, got {status}"
+              if kind in ("xml", "motd") and len(body) == body_limit:
+                  return name, f"response reached or exceeded {body_limit} byte read limit"
+
+              try:
+                  if kind == "html":
+                      if content_type != "text/html":
+                          raise ValueError("unexpected content type")
+                      prefix = body[:4096].lower()
+                      if b"<html" not in prefix and b"<!doctype html" not in prefix:
+                          raise ValueError("missing HTML document marker")
+                  elif kind == "health":
+                      if content_type != "application/json":
+                          raise ValueError("unexpected content type")
+                      document = json.loads(body)
+                      if not isinstance(document, dict) or document.get("status") != "ok":
+                          raise ValueError("health response shape changed")
+                  elif kind == "xml":
+                      if content_type not in ("application/xml", "text/xml", "application/rss+xml"):
+                          raise ValueError("unexpected content type")
+                      if ET.fromstring(body).tag != "rss":
+                          raise ValueError("expected RSS root element")
+                  elif kind == "motd":
+                      if content_type != "application/json":
+                          raise ValueError("unexpected content type")
+                      document = json.loads(body)
+                      if not isinstance(document, dict) or not isinstance(document.get("messages"), list):
+                          raise ValueError("MOTD response shape changed")
+                  elif kind == "download":
+                      if content_type not in ("application/octet-stream", "application/x-apple-diskimage"):
+                          raise ValueError("unexpected content type")
+              except (ValueError, json.JSONDecodeError, ET.ParseError):
+                  return name, "content check failed"
+
+              return name, None
+
+          failures = []
+          with concurrent.futures.ThreadPoolExecutor(max_workers=len(CHECKS)) as executor:
+              for name, error in executor.map(check_endpoint, CHECKS):
+                  if error:
+                      failures.append((name, error))
+                  else:
+                      print(f"PASS {name}")
+
+          for name, error in failures:
+              print(f"FAIL {name}: {error}")
+          if failures:
+              raise SystemExit(f"{len(failures)} of {len(CHECKS)} endpoint checks failed")
+          print(f"All {len(CHECKS)} production endpoint checks passed")
+          PY
