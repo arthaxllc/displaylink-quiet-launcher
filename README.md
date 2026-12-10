@@ -6,6 +6,10 @@ display is connected, and that can hide Control Center's **Screen Mirroring** ic
 DisplayLink Manager is not modified, and every other app that records the screen still shows the
 pill as usual.
 
+Current version: **1.0.3**. It runs as a menu bar app with no Dock icon, and the menu bar item is
+always shown. 1.0.2 added Website and Check for updates links to the settings window and the menu
+bar item, and fixed how uninstall reports its result (see [Uninstall](#uninstall)).
+
 > Quiet Display Launcher is an independent project. It is not affiliated with, endorsed by or
 > sponsored by Synaptics Incorporated. DisplayLink is a trademark of Synaptics Incorporated.
 
@@ -38,9 +42,17 @@ Project website: [arthax.net](https://arthax.net/). To check for a newer version
 ### Uninstall
 
 Open the app, click **Uninstall…**, and choose **Uninstall and Move App to Trash**. This stops
-the helper, removes its LaunchAgent, approved-app list, keychain key and log, turns DisplayLink
-Manager's own start-at-login back on, restores the Screen Mirroring icon if the app hid it, and
-starts DisplayLink Manager normally.
+the helper, removes its LaunchAgent, approved-app list, keychain key and log, clears the app's own
+settings, resets the helper's Screen Recording permission, turns DisplayLink Manager's own
+start-at-login back on, restores the Screen Mirroring icon if the app hid it, and starts
+DisplayLink Manager normally.
+
+The result dialog is based on where the app actually ended up. If macOS did not let the app move
+itself to the Trash, the dialog says that the support files were removed but the app was not, and
+offers **Open App Management Settings**. Drag Quiet Display Launcher from Applications to the
+Trash yourself, or allow the move under **System Settings > Privacy & Security > App Management**.
+If you uninstall without moving the app, the dialog says the support was removed and leaves the
+app in place.
 
 Manual uninstall (if the app is already gone):
 
@@ -50,9 +62,13 @@ rm -f ~/Library/LaunchAgents/com.arthaxllc.QuietDisplayLauncher.helper.plist
 rm -rf ~/Library/Application\ Support/QuietDisplayLauncher ~/Library/Logs/QuietDisplayLauncher.log
 security delete-generic-password -s com.arthaxllc.QuietDisplayLauncher.approved-apps
 defaults write com.displaylink.DisplayLinkUserAgent AppAutostart -int 1
+defaults delete com.arthaxllc.QuietDisplayLauncher
+tccutil reset ScreenCapture com.arthaxllc.QuietDisplayLauncher.helper
 ```
 
-Then remove `quiet-display-helper` from **Screen & System Audio Recording**.
+If `quiet-display-helper` is still listed under **Screen & System Audio Recording**, remove it
+there. To bring back the Screen Mirroring icon, use **System Settings > Menu Bar / Control Center >
+Screen Mirroring**.
 
 ## The app
 
@@ -70,6 +86,8 @@ Then remove `quiet-display-helper` from **Screen & System Audio Recording**.
   status, the restart button, and access to the settings window.
 - **Approved apps:** other apps you want launched the same way (for example a screen recorder you
   trust). See below.
+- **Website** and **Check for updates on GitHub** links in the settings window footer and in the
+  menu bar item. The app does not check for updates by itself.
 
 DisplayLink Manager keeps its own menu bar icon, menu and settings window.
 
@@ -129,11 +147,32 @@ Needs Xcode command line tools (Swift 5.9 or later).
 make build    # build/Quiet Display Launcher.app (universal, ad-hoc signed for local use)
 make test     # non-interactive self-test (list signing, tampering, signature checks)
 CODESIGN_IDENTITY=auto NOTARY_PROFILE=<notarytool profile> make release   # signed, notarized DMG + ZIP
+make clean    # remove build/ and tests/build/
 ```
 
-Layout: `app/Shared` (IPC types and constants), `app/Helper` (the helper), `app/App` (SwiftUI
-settings app), `scripts/` (build and release), `tests/` (self-test and a small screen-capture test
-app used for manual checks).
+If the notarytool profile is stored in a keychain other than the login keychain, also set
+`NOTARY_KEYCHAIN=<path>`.
+
+The version number is set in `app/Shared/Shared.swift` (`QDL.version`). The GitHub Actions
+`build` workflow builds the universal app ad-hoc signed and checks the bundle layout (including
+`LSUIElement`) on every pull request and push to `main`. The `production-uptime` workflow is
+unrelated to the app: it checks Art Hax and StixCut sites, update feeds and downloads every hour.
+
+Layout:
+
+| Path | Contents |
+| --- | --- |
+| `app/Shared/` | IPC types and constants (bundle IDs, paths, version) |
+| `app/Helper/` | `quiet-display-helper`: supervisor, approved list, code signing checks |
+| `app/App/` | SwiftUI settings app and installer |
+| `app/Resources/` | `Info.plist` template and app icon |
+| `scripts/` | `build-app.sh`, `release.sh`, `make-icon.swift` |
+| `tests/selftest/`, `tests/run-selftest.sh` | Non-interactive self-test run by `make test` |
+| `tests/CaptureProbe/`, `tests/build-capture-probe.sh` | Small screen-capture test app for manual checks |
+| `tests/proof/` | Scripts for the manual on-hardware proof run (need a person and an admin password) |
+| `docs/packaging.md` | Why the helper is copied out of the app bundle, plus the hardware proof log |
+| `docs/threat-model.md` | Security model for the helper and the approved app list |
+| `docs/research.md` | Historical research notes from the 0.x command-line version |
 
 Version 0.x was a command-line installer (`scripts/install.sh`). Version 1.0 removes that install
 automatically on first run.
